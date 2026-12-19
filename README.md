@@ -21,6 +21,8 @@ python -m quera_delay_tracker
 2. Pick a course, enter the total allowed delay in hours, and click **Make Delay Report**.
 3. The summary CSV is written to the selected folder (defaults to this project folder).
 
+The report is a UTF-8 CSV with Persian column headers, so it can be opened or imported directly into **Google Sheets** or **Excel** for viewing, sorting, and sharing.
+
 CLI alternative (uses the `QUERA_COOKIE` environment variable):
 
 ```bash
