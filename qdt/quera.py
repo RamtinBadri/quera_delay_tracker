@@ -8,11 +8,14 @@ from datetime import datetime, timezone, timedelta
 
 import requests
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 
 BASE_URL = "https://quera.org"
 IRAN_TIMEZONE = timezone(timedelta(hours=3, minutes=30))
 OUTPUT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PAGE_DELAY_SECONDS = 0.5
 
 PERSIAN_MONTHS = {
     "فروردین": 1,
@@ -72,6 +75,16 @@ def get_authenticated_session() -> requests.Session:
         raise RuntimeError("No Quera session found.")
 
     session = requests.Session()
+    retry = Retry(
+        total=5,
+        status_forcelist=[429],
+        allowed_methods=frozenset(["GET"]),
+        respect_retry_after_header=True,
+        backoff_factor=1,
+    )
+    adapter = HTTPAdapter(max_retries=retry)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
 
     session.headers.update({
         "User-Agent": (
@@ -601,6 +614,7 @@ def fetch_assignment_data(
                 seen_ids.add(item["submission_id"])
         submissions.extend(new_rows)
         page += 1
+        time.sleep(PAGE_DELAY_SECONDS)
 
     print(f"\nFound {len(submissions)} final submission rows.")
 
