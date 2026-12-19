@@ -502,8 +502,32 @@ class App:
         )
 
 
+def _set_icon(root: tk.Tk) -> None:
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "quera-delay-tracker.app"
+            )
+        except Exception:
+            pass
+
+    icon = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "assets",
+        "icon.ico",
+    )
+    if os.path.exists(icon):
+        try:
+            root.iconbitmap(default=icon)
+        except tk.TclError:
+            pass
+
+
 def run() -> None:
     root = tk.Tk()
+    _set_icon(root)
     App(root)
     root.mainloop()
 

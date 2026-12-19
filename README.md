@@ -32,6 +32,9 @@ The CLI lists the course's assignments (marking cached ones) and asks which assi
 ## Project layout
 
 ```
+assets/
+└── icon.ico         # app icon (replace with your own logo; must be .ico on Windows)
+
 qdt/
 ├── __init__.py
 ├── __main__.py      # launches the GUI
