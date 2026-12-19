@@ -24,6 +24,8 @@ CLI alternative (uses the `QUERA_COOKIE` environment variable):
 python -m qdt.cli
 ```
 
+The CLI lists the course's assignments (marking cached ones) and asks which assignment IDs to refresh before generating the report.
+
 ## Project layout
 
 ```

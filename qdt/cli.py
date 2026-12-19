@@ -1,4 +1,5 @@
-from .quera import fetch_courses, get_authenticated_session
+from . import reports
+from .quera import fetch_course_detail, fetch_courses, get_authenticated_session
 from .reports import generate_course_report
 
 
@@ -20,7 +21,36 @@ def main() -> None:
         return
 
     try:
-        result = generate_course_report(course_id)
+        detail = fetch_course_detail(session, course_id)
+        items = reports.course_assignments(detail)
+    except RuntimeError as error:
+        print(error)
+        return
+
+    summary_path = reports._output_path(
+        None, "", f"course_delay_summary_{course_id}.csv"
+    )
+    cached = reports._load_cache(reports._cache_path(summary_path), course_id)
+
+    for item in items:
+        suffix = " [cached]" if item["id"] in cached else ""
+        print(f"{item['id']}: {item['name']}{suffix}")
+
+    raw = input(
+        "Assignment IDs to refresh (comma-separated, blank = none): "
+    ).strip()
+    refresh_ids = []
+    if raw:
+        try:
+            refresh_ids = [
+                int(part) for part in raw.replace(",", " ").split()
+            ]
+        except ValueError:
+            print("Invalid assignment IDs.")
+            return
+
+    try:
+        result = generate_course_report(course_id, refresh_ids=refresh_ids or None)
     except RuntimeError as error:
         print(error)
         return
