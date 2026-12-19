@@ -1,4 +1,5 @@
 import csv
+import json
 import os
 from datetime import datetime, timezone
 
@@ -145,6 +146,55 @@ def _output_path(
 
     summary_name = f"{base_name}_summary.csv" if base_name else default_summary
     return os.path.join(destination, summary_name)
+
+
+def _cache_path(summary_path: str) -> str:
+    return os.path.splitext(summary_path)[0] + ".cache.json"
+
+
+def _load_cache(path: str, course_id: int) -> dict[int, dict]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+    if not isinstance(data, dict) or data.get("course_id") != course_id:
+        return {}
+
+    entries = {}
+    for key, entry in (data.get("assignments") or {}).items():
+        if not isinstance(entry, dict) or not isinstance(entry.get("rows"), list):
+            continue
+        try:
+            assignment_id = int(key)
+        except (TypeError, ValueError):
+            continue
+        rows = entry["rows"]
+        for row in rows:
+            if isinstance(row, dict) and isinstance(row.get("student_key"), list):
+                row["student_key"] = tuple(row["student_key"])
+        entries[assignment_id] = {
+            "name": entry.get("name") or str(assignment_id),
+            "rows": rows,
+        }
+
+    return entries
+
+
+def _save_cache(path: str, course_id: int, entries: dict[int, dict]) -> None:
+    data = {
+        "course_id": course_id,
+        "assignments": {
+            str(assignment_id): {
+                "name": entry.get("name") or str(assignment_id),
+                "rows": entry["rows"],
+            }
+            for assignment_id, entry in entries.items()
+        },
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=1)
 
 
 def fetch_submissions(
@@ -304,14 +354,32 @@ def generate_course_report(
             "No assignments with deadlines found in this course."
         )
 
+    summary_path = _output_path(
+        output_dir,
+        output_name,
+        f"course_delay_summary_{course_id}.csv",
+    )
+    cache_path = _cache_path(summary_path)
+    cached = _load_cache(cache_path, course_id)
+
     assignment_summaries = []
     total_submissions = 0
     failures = []
     role_info_found = False
     warnings = []
+    cached_count = 0
+    fetched_count = 0
 
     for index, (assignment_id, assignment, fallback_deadline) in enumerate(candidates, start=1):
         title = assignment.get("name") or f"Assignment {assignment_id}"
+
+        if assignment_id in cached:
+            entry = cached[assignment_id]
+            assignment_summaries.append(
+                (assignment_id, assignment, entry["rows"])
+            )
+            cached_count += 1
+            continue
 
         if progress:
             progress(f"Fetching assignment {index}/{len(candidates)}: {title}")
@@ -344,21 +412,22 @@ def generate_course_report(
             data["deadline"],
             data["hard_deadline"],
         )
+        cached[assignment_id] = {"name": title, "rows": summary_rows}
         assignment_summaries.append((assignment_id, assignment, summary_rows))
         total_submissions += len(submissions)
+        fetched_count += 1
 
     if not assignment_summaries:
         raise RuntimeError("Could not fetch submissions for any assignment.")
 
+    if fetched_count:
+        _save_cache(cache_path, course_id, cached)
+    if cached_count and not fetched_count:
+        role_info_found = True
+
     course_summary_rows = build_course_summary_rows(
         assignment_summaries,
         allowed_delay_hours=allowed_delay_hours,
-    )
-
-    summary_path = _output_path(
-        output_dir,
-        output_name,
-        f"course_delay_summary_{course_id}.csv",
     )
 
     write_csv_report(summary_path, COURSE_SUMMARY_COLUMNS, course_summary_rows)
@@ -371,6 +440,8 @@ def generate_course_report(
         "late": late,
         "on_time": on_time,
         "assignments": len(assignment_summaries),
+        "cached_assignments": cached_count,
+        "fetched_assignments": fetched_count,
         "skipped_assignments": len(skipped),
         "failures": failures,
         "total_submissions": total_submissions,

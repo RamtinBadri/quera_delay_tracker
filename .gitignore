@@ -10,6 +10,7 @@ browser-profile/
 
 # Generated reports (contain real student names and student numbers)
 *.csv
+*.cache.json
 
 # Never commit secrets/cookies
 .env

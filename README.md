@@ -16,6 +16,8 @@ On first run, missing Python packages and the Playwright Chromium browser are in
 
 The report is a UTF-8 CSV with Persian column headers, so it can be opened or imported directly into **Google Sheets** or **Excel** for viewing, sorting, and sharing.
 
+To update the report when a new assignment is added, just run it again with the same output name/folder. Previously fetched assignments are reused from a `.cache.json` file next to the CSV, so only new assignments are fetched and the CSV is rebuilt from the full set.
+
 CLI alternative (uses the `QUERA_COOKIE` environment variable):
 
 ```bash
@@ -37,4 +39,4 @@ qdt/
 
 ## Privacy
 
-`browser-profile/` contains the browser login session, and generated `*.csv` files contain student data. Both are ignored by git.
+`browser-profile/` contains the browser login session, and generated `*.csv` and `*.cache.json` files contain student data. All are ignored by git.

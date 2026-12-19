@@ -445,10 +445,15 @@ class App:
                 messagebox.showerror("Error", error)
             return
 
+        cached_note = (
+            f" ({result['cached_assignments']} cached)"
+            if result.get("cached_assignments")
+            else ""
+        )
         self.status_var.set(
             f"Done: {result['students']} students, "
             f"{result['late']} late, {result['on_time']} on time "
-            f"across {result['assignments']} assignments"
+            f"across {result['assignments']} assignments{cached_note}"
         )
 
         notes = []
@@ -472,7 +477,7 @@ class App:
             "Report ready",
             f"Students: {result['students']} "
             f"(late: {result['late']}, on time: {result['on_time']})\n"
-            f"Assignments: {result['assignments']}, "
+            f"Assignments: {result['assignments']}{cached_note}, "
             f"submissions: {result['total_submissions']}\n\n"
             f"Summary: {result['summary_path']}"
             f"{notes_text}",
