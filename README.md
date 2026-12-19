@@ -18,6 +18,9 @@ The report is a UTF-8 CSV with Persian column headers, so it can be opened or im
 
 To update the report when a new assignment is added, just run it again with the same output name/folder. Previously fetched assignments are reused from a `.cache.json` file next to the CSV, so only new assignments are fetched and the CSV is rebuilt from the full set. Tick **Refresh** next to an assignment to re-fetch it (e.g. deadline extended or late submissions arrived).
 
+> [!TIP]
+> Avoid doing a full fresh scan (selecting all assignments from scratch) on courses with many assignments — it sends many requests to Quera and can trigger `429 Too Many Requests`. Prefer incremental updates: generate the report once, then re-run with the same output to fetch only newly added assignments (or tick **Refresh** for specific ones).
+
 CLI alternative (uses the `QUERA_COOKIE` environment variable):
 
 ```bash
