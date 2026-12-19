@@ -2,20 +2,13 @@
 
 Reads student submissions for a Quera LMS course, calculates delays against assignment deadlines, and writes a Persian CSV summary. Only students (not TAs or teachers) are included, and each student's remaining allowed delay is reported in hours and minutes.
 
-## Setup
-
-```bash
-python -m venv .venv
-.venv/Scripts/activate
-pip install -r requirements.txt
-playwright install chromium
-```
-
 ## Run
 
 ```bash
 python -m qdt
 ```
+
+On first run, missing Python packages and the Playwright Chromium browser are installed automatically (requires internet access).
 
 1. Click **Set Cookie** and log in to Quera in the browser window that opens.
 2. Pick a course, uncheck any assignments you want to exclude, enter the total allowed delay in hours, and click **Make Delay Report**.
