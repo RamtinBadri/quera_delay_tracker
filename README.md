@@ -14,7 +14,7 @@ playwright install chromium
 ## Run
 
 ```bash
-python -m quera_delay_tracker
+python -m qdt
 ```
 
 1. Click **Set Cookie** and log in to Quera in the browser window that opens.
@@ -26,13 +26,13 @@ The report is a UTF-8 CSV with Persian column headers, so it can be opened or im
 CLI alternative (uses the `QUERA_COOKIE` environment variable):
 
 ```bash
-python -m quera_delay_tracker.cli
+python -m qdt.cli
 ```
 
 ## Project layout
 
 ```
-quera_delay_tracker/
+qdt/
 ├── __init__.py
 ├── __main__.py      # launches the GUI
 ├── app.py           # Tkinter GUI
