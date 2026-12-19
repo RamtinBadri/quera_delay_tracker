@@ -1,0 +1,16 @@
+# Local virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Playwright browser profile (contains Quera login cookies/session)
+browser-profile/
+
+# Generated reports (contain real student names and student numbers)
+*.csv
+
+# Never commit secrets/cookies
+.env
+quera_cookie.txt
