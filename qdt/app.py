@@ -19,6 +19,7 @@ class App:
         self.assignments_course_id: int | None = None
         self.assignments_state = "loading"
         self.assignment_vars: list[tuple[int, tk.BooleanVar]] = []
+        self.refresh_vars: list[tuple[int, tk.BooleanVar]] = []
         self.session = None
         self.folder_var = tk.StringVar(value=quera.OUTPUT_DIR)
         self.name_var = tk.StringVar()
@@ -261,6 +262,7 @@ class App:
         for child in self.assignments_inner.winfo_children():
             child.destroy()
         self.assignment_vars = []
+        self.refresh_vars = []
         self.assignments_course_id = None
         self.assignments_state = "loading"
         if message:
@@ -324,13 +326,22 @@ class App:
 
         for item in items:
             var = tk.BooleanVar(value=True)
+            refresh_var = tk.BooleanVar(value=False)
             self.assignment_vars.append((item["id"], var))
+            self.refresh_vars.append((item["id"], refresh_var))
+            row = tk.Frame(self.assignments_inner)
+            row.pack(fill="x", anchor="w")
             tk.Checkbutton(
-                self.assignments_inner,
+                row,
                 text=item["name"],
                 variable=var,
                 anchor="w",
-            ).pack(fill="x", anchor="w")
+            ).pack(side="left")
+            tk.Checkbutton(
+                row,
+                text="Refresh",
+                variable=refresh_var,
+            ).pack(side="right")
 
         self.assignments_canvas.yview_moveto(0)
         self.status_var.set("Ready. Select assignments to include.")
@@ -402,6 +413,12 @@ class App:
             )
             return
 
+        refresh_assignment_ids = [
+            assignment_id
+            for assignment_id, var in self.refresh_vars
+            if var.get() and assignment_id in selected_assignment_ids
+        ]
+
         folder = self.folder_var.get().strip() or quera.OUTPUT_DIR
         output_name = self.name_var.get().strip()
 
@@ -419,6 +436,7 @@ class App:
                     output_name,
                     allowed_delay_hours,
                     assignment_ids=selected_assignment_ids,
+                    refresh_ids=refresh_assignment_ids,
                     progress=progress,
                 )
             except Exception as error:

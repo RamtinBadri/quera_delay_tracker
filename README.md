@@ -16,7 +16,7 @@ On first run, missing Python packages and the Playwright Chromium browser are in
 
 The report is a UTF-8 CSV with Persian column headers, so it can be opened or imported directly into **Google Sheets** or **Excel** for viewing, sorting, and sharing.
 
-To update the report when a new assignment is added, just run it again with the same output name/folder. Previously fetched assignments are reused from a `.cache.json` file next to the CSV, so only new assignments are fetched and the CSV is rebuilt from the full set.
+To update the report when a new assignment is added, just run it again with the same output name/folder. Previously fetched assignments are reused from a `.cache.json` file next to the CSV, so only new assignments are fetched and the CSV is rebuilt from the full set. Tick **Refresh** next to an assignment to re-fetch it (e.g. deadline extended or late submissions arrived).
 
 CLI alternative (uses the `QUERA_COOKIE` environment variable):
 

@@ -334,6 +334,7 @@ def generate_course_report(
     output_name: str = "",
     allowed_delay_hours: float = 0,
     assignment_ids: list[int] | None = None,
+    refresh_ids: list[int] | None = None,
     progress=None,
 ) -> dict:
     session = quera.get_authenticated_session()
@@ -361,6 +362,7 @@ def generate_course_report(
     )
     cache_path = _cache_path(summary_path)
     cached = _load_cache(cache_path, course_id)
+    refresh_ids = {int(item) for item in (refresh_ids or [])}
 
     assignment_summaries = []
     total_submissions = 0
@@ -373,7 +375,7 @@ def generate_course_report(
     for index, (assignment_id, assignment, fallback_deadline) in enumerate(candidates, start=1):
         title = assignment.get("name") or f"Assignment {assignment_id}"
 
-        if assignment_id in cached:
+        if assignment_id in cached and assignment_id not in refresh_ids:
             entry = cached[assignment_id]
             assignment_summaries.append(
                 (assignment_id, assignment, entry["rows"])
