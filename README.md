@@ -18,7 +18,7 @@ python -m quera_delay_tracker
 ```
 
 1. Click **Set Cookie** and log in to Quera in the browser window that opens.
-2. Pick a course, enter the total allowed delay in hours, and click **Make Delay Report**.
+2. Pick a course, uncheck any assignments you want to exclude, enter the total allowed delay in hours, and click **Make Delay Report**.
 3. The summary CSV is written to the selected folder (defaults to this project folder).
 
 The report is a UTF-8 CSV with Persian column headers, so it can be opened or imported directly into **Google Sheets** or **Excel** for viewing, sorting, and sharing.

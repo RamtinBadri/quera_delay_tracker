@@ -243,22 +243,13 @@ def build_course_summary_rows(
     return rows
 
 
-def generate_course_report(
-    course_id: int,
-    output_dir: str | None = None,
-    output_name: str = "",
-    allowed_delay_hours: float = 0,
-    progress=None,
-) -> dict:
-    session = quera.get_authenticated_session()
-    quera.start_keep_alive(session)
-    course = quera.fetch_course_detail(session, course_id)
-
-    assignments = course.get("assignments") or []
+def _assignment_candidates(
+    course: dict,
+) -> tuple[list[tuple[int, dict, datetime]], list[str]]:
     candidates = []
     skipped = []
 
-    for assignment in assignments:
+    for assignment in course.get("assignments") or []:
         if not isinstance(assignment, dict):
             continue
 
@@ -272,6 +263,41 @@ def generate_course_report(
             continue
 
         candidates.append((int(assignment_id), assignment, finish_time))
+
+    return candidates, skipped
+
+
+def course_assignments(course: dict) -> list[dict]:
+    candidates, _ = _assignment_candidates(course)
+    return [
+        {
+            "id": assignment_id,
+            "name": assignment.get("name") or f"Assignment {assignment_id}",
+        }
+        for assignment_id, assignment, _ in candidates
+    ]
+
+
+def generate_course_report(
+    course_id: int,
+    output_dir: str | None = None,
+    output_name: str = "",
+    allowed_delay_hours: float = 0,
+    assignment_ids: list[int] | None = None,
+    progress=None,
+) -> dict:
+    session = quera.get_authenticated_session()
+    quera.start_keep_alive(session)
+    course = quera.fetch_course_detail(session, course_id)
+
+    candidates, skipped = _assignment_candidates(course)
+
+    if assignment_ids is not None:
+        selected_ids = {int(item) for item in assignment_ids}
+        candidates = [
+            item for item in candidates
+            if item[0] in selected_ids
+        ]
 
     if not candidates:
         raise RuntimeError(

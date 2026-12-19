@@ -16,6 +16,10 @@ class App:
 
         self.course_var = tk.StringVar()
         self.course_ids: dict[str, int] = {}
+        self.assignments_course_id: int | None = None
+        self.assignments_state = "loading"
+        self.assignment_vars: list[tuple[int, tk.BooleanVar]] = []
+        self.session = None
         self.folder_var = tk.StringVar(value=quera.OUTPUT_DIR)
         self.name_var = tk.StringVar()
         self.allowed_delay_var = tk.StringVar()
@@ -33,33 +37,69 @@ class App:
         self.course_box.grid(
             row=0, column=1, columnspan=2, padx=8, pady=8, sticky="we"
         )
+        self.course_box.bind("<<ComboboxSelected>>", self.on_course_selected)
+
+        assignments_frame = tk.LabelFrame(root, text="Assignments")
+        assignments_frame.grid(
+            row=1, column=0, columnspan=3, padx=8, pady=4, sticky="we"
+        )
+
+        self.assignments_canvas = tk.Canvas(
+            assignments_frame, height=110, highlightthickness=0
+        )
+        scrollbar = ttk.Scrollbar(
+            assignments_frame,
+            orient="vertical",
+            command=self.assignments_canvas.yview,
+        )
+        self.assignments_inner = tk.Frame(self.assignments_canvas)
+        self.assignments_inner.bind(
+            "<Configure>",
+            lambda event: self.assignments_canvas.configure(
+                scrollregion=self.assignments_canvas.bbox("all")
+            ),
+        )
+        inner_window = self.assignments_canvas.create_window(
+            (0, 0), window=self.assignments_inner, anchor="nw"
+        )
+        self.assignments_canvas.bind(
+            "<Configure>",
+            lambda event: self.assignments_canvas.itemconfig(
+                inner_window, width=event.width
+            ),
+        )
+        self.assignments_canvas.configure(
+            yscrollcommand=scrollbar.set
+        )
+        self.assignments_canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
 
         tk.Label(root, text="Save to folder").grid(
-            row=1, column=0, padx=8, pady=8, sticky="w"
+            row=2, column=0, padx=8, pady=8, sticky="w"
         )
         tk.Entry(root, textvariable=self.folder_var, width=32).grid(
-            row=1, column=1, padx=8, pady=8, sticky="we"
+            row=2, column=1, padx=8, pady=8, sticky="we"
         )
         tk.Button(root, text="Browse...", command=self.browse).grid(
-            row=1, column=2, padx=8, pady=8
+            row=2, column=2, padx=8, pady=8
         )
 
         tk.Label(root, text="Output file name").grid(
-            row=2, column=0, padx=8, pady=8, sticky="w"
+            row=3, column=0, padx=8, pady=8, sticky="w"
         )
         tk.Entry(root, textvariable=self.name_var, width=40).grid(
-            row=2, column=1, columnspan=2, padx=8, pady=8, sticky="we"
+            row=3, column=1, columnspan=2, padx=8, pady=8, sticky="we"
         )
         tk.Label(
             root,
             text="Optional. Writes <name>_summary.csv",
-        ).grid(row=3, column=1, columnspan=2, sticky="w", padx=8)
+        ).grid(row=4, column=1, columnspan=2, sticky="w", padx=8)
 
         tk.Label(root, text="Allowed delay (hours)").grid(
-            row=4, column=0, padx=8, pady=8, sticky="w"
+            row=5, column=0, padx=8, pady=8, sticky="w"
         )
         tk.Entry(root, textvariable=self.allowed_delay_var, width=12).grid(
-            row=4, column=1, padx=8, pady=8, sticky="w"
+            row=5, column=1, padx=8, pady=8, sticky="w"
         )
 
         self.button = tk.Button(
@@ -67,17 +107,17 @@ class App:
             text="Make Delay Report",
             command=self.make_report,
         )
-        self.button.grid(row=5, column=1, padx=8, pady=12, sticky="w")
+        self.button.grid(row=6, column=1, padx=8, pady=12, sticky="w")
 
         self.cookie_button = tk.Button(
             root,
             text="Set Cookie",
             command=self.set_cookie,
         )
-        self.cookie_button.grid(row=5, column=0, padx=8, pady=12, sticky="w")
+        self.cookie_button.grid(row=6, column=0, padx=8, pady=12, sticky="w")
 
         tk.Label(root, textvariable=self.status_var).grid(
-            row=6, column=0, columnspan=3, padx=8, pady=8, sticky="w"
+            row=7, column=0, columnspan=3, padx=8, pady=8, sticky="w"
         )
 
         self.start_session()
@@ -86,13 +126,16 @@ class App:
         try:
             session = quera.get_authenticated_session()
         except RuntimeError as error:
+            self.session = None
             self.course_ids = {}
             self.course_box["values"] = []
+            self._clear_assignments()
             self.button.config(state="disabled")
             self.status_var.set(
                 f"{error} Click 'Set Cookie' to log in."
             )
         else:
+            self.session = session
             self.button.config(state="normal")
             quera.start_keep_alive(session)
             self.load_courses(session)
@@ -208,9 +251,89 @@ class App:
 
         if labels:
             self.course_box.current(0)
-            self.status_var.set(f"Loaded {len(labels)} courses. Ready.")
+            self.status_var.set(f"Loaded {len(labels)} courses. Loading assignments...")
+            self.load_assignments(self.course_ids[labels[0]])
         else:
+            self._clear_assignments()
             self.status_var.set("No courses found.")
+
+    def _clear_assignments(self, message: str = "") -> None:
+        for child in self.assignments_inner.winfo_children():
+            child.destroy()
+        self.assignment_vars = []
+        self.assignments_course_id = None
+        self.assignments_state = "loading"
+        if message:
+            tk.Label(self.assignments_inner, text=message).pack(anchor="w")
+
+    def on_course_selected(self, _event=None) -> None:
+        label = self.course_var.get().strip()
+        course_id = self.course_ids.get(label)
+        if course_id is not None:
+            self.load_assignments(course_id)
+
+    def load_assignments(self, course_id: int) -> None:
+        self._clear_assignments("Loading assignments...")
+        self.assignments_course_id = course_id
+        self.assignments_state = "loading"
+        session = self.session
+
+        def worker() -> None:
+            try:
+                detail = quera.fetch_course_detail(session, course_id)
+                items = reports.course_assignments(detail)
+            except Exception as error:
+                self.root.after(
+                    0, self.on_assignments, course_id, [], str(error)
+                )
+            else:
+                self.root.after(
+                    0, self.on_assignments, course_id, items, None
+                )
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_assignments(
+        self,
+        course_id: int,
+        items: list[dict],
+        error: str | None,
+    ) -> None:
+        if course_id != self.assignments_course_id:
+            return
+
+        self._clear_assignments()
+        self.assignments_course_id = course_id
+        self.assignments_state = "error" if error else "ready"
+
+        if error:
+            tk.Label(
+                self.assignments_inner,
+                text=f"Could not load assignments: {error}",
+            ).pack(anchor="w")
+            self.status_var.set(f"Could not load assignments: {error}")
+            return
+
+        if not items:
+            tk.Label(
+                self.assignments_inner,
+                text="No assignments with deadlines found.",
+            ).pack(anchor="w")
+            self.status_var.set("No assignments with deadlines found.")
+            return
+
+        for item in items:
+            var = tk.BooleanVar(value=True)
+            self.assignment_vars.append((item["id"], var))
+            tk.Checkbutton(
+                self.assignments_inner,
+                text=item["name"],
+                variable=var,
+                anchor="w",
+            ).pack(fill="x", anchor="w")
+
+        self.assignments_canvas.yview_moveto(0)
+        self.status_var.set("Ready. Select assignments to include.")
 
     def browse(self) -> None:
         folder = filedialog.askdirectory(initialdir=self.folder_var.get() or None)
@@ -246,6 +369,39 @@ class App:
             )
             return
 
+        if self.assignments_course_id != course_id or self.assignments_state == "loading":
+            messagebox.showerror(
+                "Assignments not ready",
+                "Wait for the course assignments to load, then try again.",
+            )
+            return
+
+        if self.assignments_state == "error":
+            messagebox.showerror(
+                "Assignments not loaded",
+                "Could not load the assignments for this course.",
+            )
+            return
+
+        if not self.assignment_vars:
+            messagebox.showerror(
+                "No assignments found",
+                "No assignments with deadlines found in this course.",
+            )
+            return
+
+        selected_assignment_ids = [
+            assignment_id
+            for assignment_id, var in self.assignment_vars
+            if var.get()
+        ]
+        if not selected_assignment_ids:
+            messagebox.showerror(
+                "No assignments selected",
+                "Select at least one assignment to include in the report.",
+            )
+            return
+
         folder = self.folder_var.get().strip() or quera.OUTPUT_DIR
         output_name = self.name_var.get().strip()
 
@@ -262,6 +418,7 @@ class App:
                     folder,
                     output_name,
                     allowed_delay_hours,
+                    assignment_ids=selected_assignment_ids,
                     progress=progress,
                 )
             except Exception as error:
