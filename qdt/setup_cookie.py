@@ -47,7 +47,11 @@ def main(emit_cookie: bool = False) -> int:
                 cookies = [
                     cookie
                     for cookie in context.cookies()
-                    if "quera.org" in cookie["domain"] and cookie["value"]
+                    if (
+                        (cookie["domain"].lstrip(".").lower() == "quera.org"
+                         or cookie["domain"].lstrip(".").lower().endswith(".quera.org"))
+                        and cookie["value"]
+                    )
                 ]
                 current_url = page.url
             except Exception:

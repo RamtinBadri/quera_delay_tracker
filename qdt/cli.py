@@ -1,3 +1,8 @@
+from . import _ensure_dependencies
+
+if __name__ == "__main__":
+    _ensure_dependencies()
+
 from . import reports
 from .quera import fetch_course_detail, fetch_courses, get_authenticated_session
 from .reports import generate_course_report

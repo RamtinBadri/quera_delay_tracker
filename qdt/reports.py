@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import tempfile
 from datetime import datetime, timezone
 
 from . import quera
@@ -116,20 +117,42 @@ def build_summary_rows(
     return rows
 
 
+def _atomic_write(path, write, encoding):
+    directory = os.path.dirname(os.path.abspath(path))
+    handle = tempfile.NamedTemporaryFile(mode="w", encoding=encoding, newline="", dir=directory, delete=False)
+    temp_path = handle.name
+    try:
+        with handle:
+            write(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_path, path)
+    except BaseException:
+        try:
+            os.unlink(temp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _safe_csv_cell(value):
+    if isinstance(value, str) and value.lstrip(" \t\r\n")[:1] in ("=", "+", "-", "@"):
+        return "'" + value.lstrip(" \t\r\n")
+    return value
+
+
 def write_csv_report(
     path: str,
     columns: list[tuple[str, str]],
     rows: list[dict],
 ) -> None:
-    with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+    def write(handle):
         writer = csv.writer(handle)
         writer.writerow([header for header, _ in columns])
-
         for row in rows:
-            writer.writerow([
-                row.get(key, "")
-                for _, key in columns
-            ])
+            writer.writerow([_safe_csv_cell(row.get(key, "")) for _, key in columns])
+
+    _atomic_write(path, write, "utf-8-sig")
 
 
 def _output_path(
@@ -193,8 +216,11 @@ def _save_cache(path: str, course_id: int, entries: dict[int, dict]) -> None:
             for assignment_id, entry in entries.items()
         },
     }
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=1)
+    _atomic_write(
+        path,
+        lambda handle: json.dump(data, handle, ensure_ascii=False, indent=1),
+        "utf-8",
+    )
 
 
 def fetch_submissions(

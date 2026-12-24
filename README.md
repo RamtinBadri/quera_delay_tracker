@@ -8,7 +8,7 @@ Reads student submissions for a Quera LMS course, calculates delays against assi
 python -m qdt
 ```
 
-On first run, missing Python packages and the Playwright Chromium browser are installed automatically (requires internet access).
+On first run of the GUI or CLI, missing Python packages and the Playwright Chromium browser are installed automatically (requires internet access). Importing `qdt` alone does not install anything.
 
 1. Click **Set Cookie** and log in to Quera in the browser window that opens.
 2. Pick a course, uncheck any assignments you want to exclude, enter the total allowed delay in hours, and click **Make Delay Report**.

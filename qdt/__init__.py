@@ -20,6 +20,3 @@ def _ensure_dependencies() -> None:
     subprocess.check_call(
         [sys.executable, "-m", "playwright", "install", "chromium"]
     )
-
-
-_ensure_dependencies()

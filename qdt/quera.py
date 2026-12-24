@@ -1,4 +1,5 @@
 import json
+from http.cookies import CookieError, SimpleCookie
 import math
 import os
 import re
@@ -99,7 +100,15 @@ def get_authenticated_session() -> requests.Session:
         "Referer": "https://quera.org/",
     })
 
-    session.headers["Cookie"] = cookie
+    parsed = SimpleCookie()
+    try:
+        parsed.load(cookie)
+    except CookieError as error:
+        raise ValueError("Invalid Quera cookie header.") from error
+    if not parsed:
+        raise ValueError("Invalid Quera cookie header.")
+    for name, morsel in parsed.items():
+        session.cookies.set(name, morsel.value, domain="quera.org", path="/", secure=True)
 
     return session
 
